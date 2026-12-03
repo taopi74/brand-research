@@ -46,11 +46,16 @@ OPENER = build_opener(RejectRedirects())
 
 
 def load_environment():
+    keys = {"GEMINI_API_KEY", "GEMINI_MODEL", "SERPAPI_API_KEY", "COMPANIES_HOUSE_API_KEY", "ABN_LOOKUP_GUID",
+            "APP_PASSWORD"}
+    # Hosting shortcut: one APP_SECRETS value such as "GEMINI_API_KEY=..;SERPAPI_API_KEY=..;APP_PASSWORD=..".
+    for pair in os.environ.get("APP_SECRETS", "").split(";"):
+        field, separator, value = pair.partition("=")
+        if separator and field.strip() in keys and value.strip():
+            os.environ.setdefault(field.strip(), value.strip())
     path = Path(__file__).with_name(".env")
     if not path.is_file():
         return
-    keys = {"GEMINI_API_KEY", "GEMINI_MODEL", "SERPAPI_API_KEY", "COMPANIES_HOUSE_API_KEY", "ABN_LOOKUP_GUID",
-            "APP_PASSWORD"}
     for line in path.read_text(encoding="utf-8-sig").splitlines():
         field, separator, value = line.partition("=")
         field, value = field.strip(), value.strip()

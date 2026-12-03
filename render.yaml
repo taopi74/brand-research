@@ -1,15 +1,12 @@
-# Render Blueprint: New > Blueprint, pick this repo, then fill in the three secret values.
+# Render Blueprint: paste one APP_SECRETS value when deploying:
+# GEMINI_API_KEY=...;SERPAPI_API_KEY=...;APP_PASSWORD=...
 services:
   - type: web
     name: brand-research
     runtime: docker
     plan: free
     envVars:
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: SERPAPI_API_KEY
-        sync: false
-      - key: APP_PASSWORD
+      - key: APP_SECRETS
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.1-flash-lite
