@@ -10,3 +10,5 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.1-flash-lite
+      - key: REQUIRE_PASSWORD
+        value: "false"

@@ -126,7 +126,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
 
     def loopback(self):
         """Local mode: only loopback Host headers. Public mode: require the APP_PASSWORD."""
-        if getattr(self.server, "public", False):
+        if getattr(self.server, "public", False) and getattr(self.server, "require_password", True):
             password = os.environ.get("APP_PASSWORD", "")
             try:
                 scheme, _, token = self.headers.get("Authorization", "").partition(" ")
@@ -222,10 +222,13 @@ if __name__ == "__main__":
                         help="Use 0.0.0.0 only for hosting, together with APP_PASSWORD")
     args = parser.parse_args()
     public = args.host not in {"127.0.0.1", "localhost"}
-    if public and len(os.environ.get("APP_PASSWORD", "")) < 8:
+    # REQUIRE_PASSWORD=false opens the hosted app to anyone with the link.
+    require_password = os.environ.get("REQUIRE_PASSWORD", "true").lower() != "false"
+    if public and require_password and len(os.environ.get("APP_PASSWORD", "")) < 8:
         raise SystemExit("Set APP_PASSWORD (at least 8 characters) before serving on a public address.")
     with ThreadingHTTPServer((args.host, args.port), WorkspaceHandler) as server:
         server.public = public
+        server.require_password = require_password
         print(f"Open http://{'127.0.0.1' if not public else args.host}:{server.server_port}", flush=True)
         try:
             server.serve_forever()
