@@ -7,6 +7,8 @@ import re
 import subprocess
 import sys
 import threading
+import time
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 RUNS = ROOT / "runs"
@@ -29,8 +31,44 @@ LOCK = threading.Lock()
 ACTIVE = {}
 
 
+_QUOTA = {"at": 0.0, "left": None}
+
+
+def serpapi_left():
+    """Remaining SerpApi searches this month (the account endpoint does not use a search). Cached for a minute."""
+    key = os.environ.get("SERPAPI_API_KEY", "").strip()
+    if not key:
+        return None
+    if time.time() - _QUOTA["at"] > 60:
+        try:
+            with urlopen(Request("https://serpapi.com/account.json?api_key=" + key), timeout=15) as response:
+                _QUOTA["left"] = json.load(response).get("total_searches_left")
+        except (OSError, ValueError):
+            _QUOTA["left"] = None
+        _QUOTA["at"] = time.time()
+    return _QUOTA["left"]
+
+
+def estimate_searches(count, industries, countries):
+    return 2 * count + 5 * (industries + 4 + 2 * countries) + 1
+
+
+def keep_awake(proc):
+    """Free Render instances sleep without inbound traffic; ping our own URL while a run is active."""
+    url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not url:
+        return
+    while proc.poll() is None:
+        try:
+            urlopen(url + "/api/config", timeout=20).close()
+        except OSError:
+            pass
+        time.sleep(240)
+
+
 def config():
     return {"gemini": bool(os.environ.get("GEMINI_API_KEY")), "serpapi": bool(os.environ.get("SERPAPI_API_KEY")),
+            "serpapi_left": serpapi_left(),
             "industries": list(INDUSTRIES), "personalities": PERSONALITIES, "lengths": LENGTHS,
             "cultures": CULTURES, "countries": COUNTRIES, "extensions": EXTENSIONS}
 
@@ -81,6 +119,11 @@ def start(form):
     if not os.environ.get("GEMINI_API_KEY"):
         raise ValueError("Add GEMINI_API_KEY to .env and restart the server.")
     brief, count = build_brief(form)
+    left = serpapi_left()
+    needed = estimate_searches(count, len(form["industries"]), len(brief["style"]["countries"]))
+    if left is not None and needed > left:
+        raise ValueError(f"This brief needs about {needed} Google searches but only {left} are left on SerpApi "
+                         "this month. Choose fewer names or countries, or upgrade the SerpApi plan.")
     with LOCK:
         if any(proc.poll() is None for proc in ACTIVE.values()):
             raise ValueError("A research run is already in progress. Wait for it to finish.")
@@ -104,6 +147,7 @@ def start(form):
         (folder / "exit_code.txt").write_text(str(code), encoding="utf-8")
 
     threading.Thread(target=finish, daemon=True).start()
+    threading.Thread(target=keep_awake, args=(proc,), daemon=True).start()
     return run_id
 
 

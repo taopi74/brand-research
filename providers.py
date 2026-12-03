@@ -115,21 +115,47 @@ def google_url(query):
     return "https://www.google.com/search?" + urlencode({"q": query})
 
 
+FALLBACK_MODELS = ("gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite")
+
+
+def gemini_models():
+    """Configured model first, then fallbacks, so a busy model does not stop a client run."""
+    first = os.environ.get("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
+    extra = [m.strip() for m in os.environ.get("GEMINI_FALLBACK_MODELS", "").split(",") if m.strip()]
+    return list(dict.fromkeys([first, *extra, *FALLBACK_MODELS]))
+
+
 def gemini_json(prompt, item_schema):
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise ProviderError("GEMINI_API_KEY is missing. Set it in .env or use --seed/--demo.")
-    model = os.environ.get("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
-    result = request_json(
-        "Gemini", "https://generativelanguage.googleapis.com/v1beta/interactions",
-        {"x-goog-api-key": key, "Api-Revision": API_REVISION},
-        {"model": model, "input": prompt, "store": False, "response_format": {
-            "type": "text", "mime_type": "application/json",
-            "schema": {"type": "object", "properties": {
-                "items": {"type": "array", "items": item_schema}
-            }, "required": ["items"]}
-        }},
-    )
+    payload = {"input": prompt, "store": False, "response_format": {
+        "type": "text", "mime_type": "application/json",
+        "schema": {"type": "object", "properties": {
+            "items": {"type": "array", "items": item_schema}
+        }, "required": ["items"]}
+    }}
+    error = None
+    for round_number in range(2):
+        for model in gemini_models():
+            try:
+                result = request_json(
+                    "Gemini", "https://generativelanguage.googleapis.com/v1beta/interactions",
+                    {"x-goog-api-key": key, "Api-Revision": API_REVISION}, {"model": model, **payload})
+                break
+            except ProviderError as exc:
+                # Busy, rate-limited or unknown model: try the next model.
+                if not any(code in str(exc) for code in ("HTTP 429", "HTTP 503", "HTTP 500", "HTTP 404", "could not be reached")):
+                    raise
+                error = exc
+                print(f"  Gemini model {model} unavailable ({exc}). Trying another model.", flush=True)
+        else:
+            if round_number == 0:
+                time.sleep(30)
+            continue
+        break
+    else:
+        raise ProviderError(f"All Gemini models are busy right now. Try again in a few minutes. Last error: {error}")
     text = "".join(block.get("text", "") for step in result.get("steps", [])
                    if step.get("type") == "model_output" for block in step.get("content", [])
                    if block.get("type") == "text")

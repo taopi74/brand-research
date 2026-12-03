@@ -108,11 +108,14 @@ function updateEstimate(form) {
   // Two web searches per name, then sector, social, trademark and company searches for the top five.
   const searches = 2 * brief.count + 5 * (brief.industries.length + 4 + 2 * brief.countries.length) + 1;
   const box = document.querySelector("#estimate");
-  box.className = "estimate" + (searches > 249 ? " over" : "");
+  const left = config.serpapi_left;
+  const over = typeof left === "number" && searches > left;
+  box.className = "estimate" + (over ? " over" : "");
   box.textContent = config.serpapi
-    ? `About ${searches} Google searches (SerpApi free plan: 250 per month).` +
-      (searches > 249 ? " Reduce names or countries to stay within the free plan." : "") + " Takes about 10–25 minutes."
+    ? `About ${searches} Google searches` + (typeof left === "number" ? ` · ${left} left this month.` : ".") +
+      (over ? " Choose fewer names or countries." : " Takes about 10–25 minutes.")
     : "Google searches are off. Only AI names and domain checks will run.";
+  document.querySelector("#brief .primary").disabled = !config.gemini || over;
 }
 
 async function submit(form) {
@@ -202,6 +205,7 @@ function renderResult(run) {
     <div class="card"><div class="row"><h1>Your brand research is ready</h1>
       <button data-action="new">New research</button></div>
       <p class="muted">Ranked automatically by fewest conflicts found. Lower flags = fewer problems seen so far.</p>
+      <div class="alert">Download the PDF and Excel now. Files on the server are removed when it restarts.</div>
       <div class="downloads">${files.map(([file, label]) =>
         `<a class="button" href="/api/download?id=${encodeURIComponent(run.id)}&file=${file}">⬇ ${label}</a>`).join("")}</div></div>
     <section class="card"><h2>Top 3 recommendations</h2><div class="names">${nameCards(summary.finalists, true)}</div></section>

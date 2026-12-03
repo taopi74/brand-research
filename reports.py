@@ -11,7 +11,9 @@ from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
 from providers import public_url
-from research import project_view, variants
+from research import REGIONS, project_view, variants
+
+AUTO = "AI-ranked recommendation"
 
 NOTICE = "Preliminary screening. Verify company names, related trademark claims, domains and handles in their authoritative sources."
 SCORING = ("Flags score: 4 per distinct link with the exact name in its title across the two initial Google queries (maximum 30), 15 for a registered .com, "
@@ -127,7 +129,10 @@ def delivery_status(shortlist, deep, final, choice):
                 continue
             pending += status in {"Pending", "Unverified", "No registration record"} or (
                 not entry.get("review") or status not in REVIEW_OUTCOMES[entry["category"]])
-    if choice == "Provisional review order" or (len(shortlist), len(deep), len(final)) != (10, 5, 3):
+    if choice == AUTO:
+        return ("Names were generated and ranked automatically from the checks in this report. "
+                "Confirm the chosen name with a registrar and a trademark professional before filing.")
+    if (len(shortlist), len(deep), len(final)) != (10, 5, 3):
         return "Draft. Confirm 10 shortlisted names, five detailed candidates and three finalists."
     if pending:
         return f"Draft. {pending} required checks for the five detailed candidates still need verification."
@@ -158,7 +163,7 @@ def shortlisted(project, rows, reviewed):
     selected_names = project.read("deep")
     deep = [row for row in rows if row["name"] in selected_names] if selected_names else rows[:5]
     shortlist = deep + [row for row in rows if row not in deep][:10 - len(deep)]
-    return shortlist, deep, deep[:3], "Provisional review order"
+    return shortlist, deep, deep[:3], AUTO
 
 
 def browser_backup(scope, rows, deep):
@@ -267,10 +272,10 @@ def make_workbook(path, scope, rows, mode, choice, shortlist, deep, final):
         sheet.print_title_rows = "1:5"
         sheet.page_margins.left = sheet.page_margins.right = sheet.page_margins.top = sheet.page_margins.bottom = .25
 
-    proposed = choice == "Provisional review order"
-    memberships = {row["name"]: "Proposed finalist" if proposed else "Finalist" for row in final}
+    proposed = choice == AUTO
+    memberships = {row["name"]: "Top 3 recommendation" if proposed else "Finalist" for row in final}
     memberships.update({row["name"]: "Deep review" for row in deep if row["name"] not in memberships})
-    memberships.update({row["name"]: "Proposed shortlist" if proposed else "Shortlist"
+    memberships.update({row["name"]: "Shortlist" if proposed else "Shortlist"
                         for row in shortlist if row["name"] not in memberships})
     summaries = []
     checks = []
@@ -279,7 +284,7 @@ def make_workbook(path, scope, rows, mode, choice, shortlist, deep, final):
         entries = row["entries"]
         direct_markets = [entry for entry in entries if entry["category"] == "Trademark" and entry["method"] == "registry"]
         domain = next((displayed_status(entry) for entry in entries if entry["key"] == row["name"].lower() + ".com"), "Outside scope")
-        summaries.append((rank, row["name"], row["pronunciation"], memberships.get(row["name"], "Draft"),
+        summaries.append((rank, row["name"], row["pronunciation"], memberships.get(row["name"], "Initial idea"),
                           row["score"], domain, sum(displayed_status(entry) in {"No relevant match found", "Potential conflict"} for entry in direct_markets),
                           len(direct_markets), row["web_hits"], row["mark_hits"], row["language_hits"], row["initial_coverage"], row["story"]))
         for entry in entries:
@@ -329,7 +334,7 @@ def urlsplit_label(url):
     return urlsplit(url).hostname or "Source"
 
 
-def make_pdf(path, scope, rows, mode, choice, shortlist, deep, final):
+def make_pdf(path, scope, rows, mode, choice, shortlist, deep, final, markets=None):
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_LEFT
     from reportlab.lib.pagesizes import A4
@@ -370,10 +375,10 @@ def make_pdf(path, scope, rows, mode, choice, shortlist, deep, final):
     story.extend([para(scope["title"], title), para(mode + ". " + choice + ".", small),
                   para(delivery_status(shortlist, deep, final, choice)),
                   para("Research scope", heading), para(scope["sectors"]), para(scope["classes"]),
-                  para("Markets: Australia, Bangladesh, USA, UK, Canada, UAE, EU and India."),
+                  para("Markets: " + ", ".join(markets or [region[0] for region in REGIONS]) + "."),
                   para("Languages: " + scope["languages"]), para("Domains: " + scope["extensions"]),
                   para(NOTICE, small), para(SCORING, small)])
-    story.append(para("Finalist profiles" if choice == "Reviewer selections" else "Three candidates for review", heading))
+    story.append(para("Finalist profiles" if choice == "Reviewer selections" else "Top 3 recommended names", heading))
     if not final:
         story.append(para("Reviewer selections are pending."))
     for row in final:
@@ -432,13 +437,25 @@ def make_pdf(path, scope, rows, mode, choice, shortlist, deep, final):
     doc.build(story, onFirstPage=page, onLaterPages=page)
 
 
+def in_markets(entry, countries):
+    if not countries:
+        return True
+    if entry["key"] == "company-abn":
+        return "Australia" in countries
+    region = next((name for name, *_ in REGIONS if entry["key"].endswith("-" + name)), None)
+    return region is None or region in countries
+
+
 def write_reports(project, review_path=None):
     scope, rows = project_view(project)
+    countries = (project.read("style") or {}).get("countries")
+    for row in rows:
+        row["entries"] = [entry for entry in row["entries"] if in_markets(entry, countries)]
     reviewed = load_review(review_path, rows, scope) if review_path else {}
     for row in rows:
         attach_reviews(row, reviewed)
     shortlist, deep, final, choice = shortlisted(project, rows, reviewed)
-    mode = project.read("mode")
+    mode = {"Gemini names": "AI-generated names"}.get(project.read("mode"), project.read("mode"))
     directory = project.directory
     write_names(project)
     write_json(directory / "delivery_status.json", {"status": delivery_status(shortlist, deep, final, choice),
@@ -473,4 +490,4 @@ def write_reports(project, review_path=None):
     write_output(directory / "Brand_Research_Database.xlsx",
                  lambda path: make_workbook(path, scope, rows, mode, choice, shortlist, deep, final))
     write_output(directory / "Brand_Research_Report.pdf",
-                 lambda path: make_pdf(path, scope, rows, mode, choice, shortlist, deep, final))
+                 lambda path: make_pdf(path, scope, rows, mode, choice, shortlist, deep, final, countries))
