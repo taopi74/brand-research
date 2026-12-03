@@ -156,7 +156,9 @@ def deep_phase(project, args):
         known = {name for name, _, _ in names}
         if len(selected) != 5 or not set(selected) <= known:
             raise ValueError("--deep-names requires exactly five distinct names from this project.")
-    domains = [task for name, _, _ in names for task in plan(name, scope) if task["method"] == "rdap"]
+    # .au registries allow very few lookups per day, so .au domains are checked for the top five only.
+    domains = [task for name, _, _ in names for task in plan(name, scope)
+               if task["method"] == "rdap" and not task["query"].endswith(".au")]
     run_tasks(project, domains, min(3, args.workers), args.refresh)
     if args.trademark_csv:
         scan_trademarks(project, names, scope, args.trademark_csv)
@@ -177,6 +179,9 @@ def deep_phase(project, args):
                     if saved.get((name, "Domain", name.lower() + ".com"), {}).get("status") != "No registration record"
                     for task in plan(name, scope) if task["method"] == "rdap-alternative"]
     run_tasks(project, alternatives, min(3, args.workers), args.refresh)
+    au_domains = [task for name, _, _ in candidates for task in plan(name, scope)
+                  if task["method"] == "rdap" and task["query"].endswith(".au")]
+    run_tasks(project, au_domains, 1, args.refresh)
     if os.environ.get("SERPAPI_API_KEY"):
         tasks = [task for name, _, _ in candidates for task in plan(name, scope)
                  if in_countries(task, countries) and (task["method"] == "social" or (

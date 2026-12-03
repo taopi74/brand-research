@@ -143,12 +143,14 @@ def delivery_status(shortlist, deep, final, choice):
 
 def finalist_summary(row):
     domains = [f"{entry['label']} ({displayed_status(entry)})" for entry in row["entries"]
-               if entry["category"] == "Domain"]
+               if entry["category"] == "Domain" and not (entry["method"] == "rdap-alternative"
+                                                         and displayed_status(entry) == "Pending")]
     trademark = [entry for entry in row["entries"] if entry["category"] == "Trademark" and entry["method"] == "registry"]
     reviewed = [entry for entry in trademark if displayed_status(entry) in {"Potential conflict", "No relevant match found"}]
     conflicts = [entry["label"] for entry in reviewed if displayed_status(entry) == "Potential conflict"]
     leads = [entry["label"] for entry in trademark if displayed_status(entry) == "Export match leads"]
-    findings = [f"Trademark sources reviewed: {len(reviewed)} of {len(trademark)}."]
+    findings = ([f"Trademark sources reviewed: {len(reviewed)} of {len(trademark)}."] if reviewed else
+                ["Search before filing: " + ", ".join(entry["label"] for entry in trademark) + "."])
     if conflicts:
         findings.append("Potential conflicts: " + ", ".join(conflicts) + ".")
     if leads:

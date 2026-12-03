@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -69,6 +70,9 @@ def domain_result(domain):
 
     source = f"{endpoint.rstrip('/')}/domain/{domain}"
     code, data = get_json(source)
+    if code == 429:  # one short retry; long registry blocks are reported as Unverified
+        time.sleep(5)
+        code, data = get_json(source)
     if not isinstance(data, dict):
         data = {}
     recorded_domain = str(data.get("ldhName", "")).lower().rstrip(".")
