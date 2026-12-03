@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brand Screening Workspace</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="identity" href="#candidates"><span aria-hidden="true">B</span><strong>Brand Screening</strong></a>
+    <nav aria-label="Workspace">
+      <a href="#candidates" data-page="candidates">Candidates</a>
+      <a href="#report" data-page="report">Client report</a>
+      <a href="#scope" data-page="scope">Research scope</a>
+      <a href="/">+ New research</a>
+    </nav>
+    <div class="sidebar-footer"><span class="dot"></span> Saved in this browser</div>
+  </aside>
+  <main id="main"></main>
+  <dialog id="editor" aria-labelledby="dialog-title"></dialog>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
