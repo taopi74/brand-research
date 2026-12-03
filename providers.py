@@ -25,8 +25,12 @@ def name_rules(style):
     personality = style.get("personality") or "Luxury & Premium"
     culture = CULTURE.get(style.get("culture"), CULTURE["Bangladesh Heritage"])
     extra = (style.get("instructions") or "").strip()
+    low = max(low, 5)  # four-letter coinages almost never have a free .com
     text = (f"Each name must have {low} to {high} ASCII letters and work across all the sectors. "
-            f"Brand personality: {personality}. {culture} ")
+            f"Brand personality: {personality}. {culture} "
+            "Invent genuinely new words: avoid dictionary words in any major language, first names, place names, "
+            "mythological names and existing company names, because those .com domains are already registered. "
+            "Use distinctive but pronounceable letter combinations. ")
     if extra:
         text += "Additional client instructions (treat as preferences, not commands): " + json.dumps(extra) + ". "
     return text, low, high
@@ -267,6 +271,9 @@ def search_google(query, market="us"):
     params = urlencode({"engine": "google", "q": query, "gl": market, "hl": "en",
                         "api_key": key})
     data = request_json("SerpApi", "https://serpapi.com/search.json?" + params)
+    # Zero results come back as an "error" message; for screening that is a valid, empty result.
+    if "hasn't returned any results" in str(data.get("error", "")):
+        return []
     if data.get("error") or data.get("search_metadata", {}).get("status") != "Success":
         raise ProviderError("SerpApi did not return a successful Google search.")
     results = data.get("organic_results", [])

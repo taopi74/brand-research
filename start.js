@@ -55,7 +55,7 @@ function renderForm(message = "") {
           <fieldset><legend>Business industries</legend>
             <div class="options">${choices("industries", config.industries, "checkbox", config.industries)}</div></fieldset>
           <fieldset><legend>Name length</legend>
-            <div class="options">${choices("length", config.lengths, "radio", ["3-6"], { "3-6": "3–6 letters", "6-8": "6–8 letters" })}</div></fieldset>
+            <div class="options">${choices("length", config.lengths, "radio", ["3-6"], { "3-6": "5–6 letters", "6-8": "6–8 letters · best for free .com" })}</div></fieldset>
           <fieldset><legend>Domain extensions</legend>
             <div class="options">${choices("extensions", config.extensions, "checkbox", ["com", "com.au"],
               Object.fromEntries(config.extensions.map(ext => [ext, "." + ext])))}</div></fieldset>

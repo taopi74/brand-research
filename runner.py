@@ -135,7 +135,7 @@ def start(form):
         log = (folder / "run.log").open("w", encoding="utf-8")
         command = [sys.executable, "-u", str(ROOT / "main.py"), "--out", str(folder),
                    "--brief", str(folder / "brief.json"), "--count", str(count),
-                   "--pool-size", str(min(200, count * 2))]
+                   "--pool-size", str(min(200, count * 4))]
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         proc = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, creationflags=flags,
                                 env={**os.environ, "PYTHONIOENCODING": "utf-8"})

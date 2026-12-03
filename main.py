@@ -100,11 +100,29 @@ def configure_project(args, project):
             raise ValueError("--pool-size must be at least --count.")
         print(f"Generating {pool_size} raw concepts for creative selection.", flush=True)
         pool = generate_names(scope, pool_size, style)
-        names = select_names(pool, scope, count, style)
+        free = com_free([name for name, _, _ in pool])
+        preferred = [row for row in pool if row[0] in free]
+        others = [row for row in pool if row[0] not in free]
+        print(f"{len(preferred)} of {len(pool)} ideas have no .com registration record.", flush=True)
+        # Prefer ideas whose .com looks unregistered; fill up with the rest when there are too few.
+        if len(preferred) >= count:
+            names = select_names(preferred, scope, count, style)
+        else:
+            names = preferred + select_names(others, scope, count - len(preferred), style)
     project.initialize(scope, names, mode, pool if mode == "Gemini names" else None)
     if style:
         with project.db:
             project.db.execute("INSERT OR REPLACE INTO project VALUES (?, ?)", ("style", json.dumps(style)))
+
+
+def com_free(names):
+    """Names whose .com has no RDAP registration record (free, fast pre-check before selection)."""
+    from concurrent.futures import ThreadPoolExecutor
+    from server import domain_result
+    print(f"Checking .com availability for {len(names)} ideas.", flush=True)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        statuses = pool.map(lambda name: domain_result(name.lower() + ".com")["status"], names)
+    return {name for name, status in zip(names, statuses) if status == "No registration record"}
 
 
 def in_countries(task, countries):
