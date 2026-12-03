@@ -203,8 +203,7 @@ function renderResult(run) {
       <button data-action="new">New research</button></div>
       <p class="muted">Ranked automatically by fewest conflicts found. Lower flags = fewer problems seen so far.</p>
       <div class="downloads">${files.map(([file, label]) =>
-        `<a class="button" href="/api/download?id=${encodeURIComponent(run.id)}&file=${file}">⬇ ${label}</a>`).join("")}
-        <a class="button" href="/workspace?import=${encodeURIComponent(run.id)}">Review in workspace →</a></div></div>
+        `<a class="button" href="/api/download?id=${encodeURIComponent(run.id)}&file=${file}">⬇ ${label}</a>`).join("")}</div></div>
     <section class="card"><h2>Top 3 recommendations</h2><div class="names">${nameCards(summary.finalists, true)}</div></section>
     ${summary.deep.length ? `<section class="card"><h2>Also checked in detail</h2><div class="names">${nameCards(summary.deep)}</div></section>` : ""}
     ${summary.shortlist.length ? `<section class="card"><h2>Shortlist</h2><div class="names">${nameCards(summary.shortlist)}</div></section>` : ""}
