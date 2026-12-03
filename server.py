@@ -126,6 +126,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
 
     def loopback(self):
         """Local mode: only loopback Host headers. Public mode: require the APP_PASSWORD."""
+        if getattr(self.server, "public", False) and not getattr(self.server, "require_password", True):
+            return True  # hosted without a password: any Host is allowed
         if getattr(self.server, "public", False) and getattr(self.server, "require_password", True):
             password = os.environ.get("APP_PASSWORD", "")
             try:
